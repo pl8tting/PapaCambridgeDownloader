@@ -1,9 +1,18 @@
+import subprocess
+import sys
 import os
 from urllib.parse import urlparse, parse_qs, unquote, urljoin
 from bs4 import BeautifulSoup
 import requests
 from subjects import subject_codes
 from PySide6 import QtWidgets as q
+import json
+
+progress = {
+    "number":0,
+    "files_done":0,
+    "status":"Downloading"
+}
 
 def verify(val):
     while True:
@@ -21,7 +30,7 @@ def verify(val):
 
 
 def download():
-
+    global label3
     subject = subject_codes[subject_code].lower().replace(" ", "-")
     url = f"https://pastpapers.papacambridge.com/papers/caie/igcse-{subject}-{subject_code}-{Year}-may-june"
 
@@ -32,7 +41,13 @@ def download():
     response.encoding = "utf-8"
     soup = BeautifulSoup(response.text,"html.parser")
     links = soup.select(".badge.badge-info")
+    window.hide()
+    progress["number"] = len(links)
+    monitor = subprocess.Popen([sys.executable, "monitor.py"])
     for i in links:
+        progress["files_done"] = links.index(i) + 1
+        with open("progress.json", "w") as f:
+            json.dump(progress, f)
         folder = subject_codes[subject_code]
         if not os.path.exists(folder):
             os.makedirs(folder)
@@ -43,6 +58,9 @@ def download():
         filename = unquote(pdf_url.split("/")[-1])
         with open(os.path.join(folder, filename), "wb") as f:
             f.write(response.content)
+    progress["status"]= "Done"
+    window.show()
+    monitor.terminate()
 
 
 

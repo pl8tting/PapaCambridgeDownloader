@@ -8,17 +8,31 @@ from subjects import subject_codes
 from PySide6 import QtWidgets as q
 import json
 
+can_continue = True
+
 progress = {
     "number":0,
     "files_done":0,
     "status":"Downloading"
 }
 
-def verify(val):
+def verify(val,type):
+    global can_continue
     while True:
         try:
-            if len(val) == 4:
-                return True
+            if len(val) == 4 and int(val) < 2027:
+                if type == "y":
+                    if int(val) < 2027:
+                        can_continue = True
+                        return True
+                else:
+                    if val[0] == "0" and int(val) < 1000:
+                        can_continue = True
+                        return True
+                    else:
+                        label3.setText("Status: Invalid Subject code or Year")
+                        return False
+
             else:
                 label3.setText("Status: Invalid Subject code or Year")
                 return False
@@ -30,50 +44,51 @@ def verify(val):
 
 
 def download():
-    global label3
-    subject = subject_codes[subject_code].lower().replace(" ", "-")
-    url = f"https://pastpapers.papacambridge.com/papers/caie/igcse-{subject}-{subject_code}-{Year}-may-june"
+    if can_continue == True:
+        global label3
+        subject = subject_codes[subject_code].lower().replace(" ", "-")
+        url = f"https://pastpapers.papacambridge.com/papers/caie/igcse-{subject}-{subject_code}-{Year}-may-june"
 
-    response = requests.get(url)
-    print("Requested:", url)
-    print("Received:", response.url)
-    print("Status:", response.status_code)
-    response.encoding = "utf-8"
-    soup = BeautifulSoup(response.text,"html.parser")
-    links = soup.select(".badge.badge-info")
-    window.hide()
-    progress["number"] = len(links)
-    monitor = subprocess.Popen([sys.executable, "monitor.py"])
-    for i in links:
-        progress["files_done"] = links.index(i) + 1
-        with open("progress.json", "w") as f:
-            json.dump(progress, f)
-        folder = subject_codes[subject_code]
-        if not os.path.exists(folder):
-            os.makedirs(folder)
-        durl = urljoin("https://pastpapers.papacambridge.com/", i["href"])
-        print(durl)
-        response = requests.get(durl)
-        pdf_url = parse_qs(urlparse(durl).query)["files"][0]
-        filename = unquote(pdf_url.split("/")[-1])
-        with open(os.path.join(folder, filename), "wb") as f:
-            f.write(response.content)
-    progress["status"]= "Done"
-    window.show()
-    monitor.terminate()
+        response = requests.get(url)
+        print("Requested:", url)
+        print("Received:", response.url)
+        print("Status:", response.status_code)
+        response.encoding = "utf-8"
+        soup = BeautifulSoup(response.text,"html.parser")
+        links = soup.select(".badge.badge-info")
+        window.hide()
+        progress["number"] = len(links)
+        monitor = subprocess.Popen([sys.executable, "monitor.py"])
+        for i in links:
+            progress["files_done"] = links.index(i) + 1
+            with open("progress.json", "w") as f:
+                json.dump(progress, f)
+            folder = subject_codes[subject_code]
+            if not os.path.exists(folder):
+                os.makedirs(folder)
+            durl = urljoin("https://pastpapers.papacambridge.com/", i["href"])
+            print(durl)
+            response = requests.get(durl)
+            pdf_url = parse_qs(urlparse(durl).query)["files"][0]
+            filename = unquote(pdf_url.split("/")[-1])
+            with open(os.path.join(folder, filename), "wb") as f:
+                f.write(response.content)
+        progress["status"]= "Done"
+        window.show()
+        monitor.terminate()
 
 
 
 def read_input(inputbox):
     global subject_code
     subject_code = inputbox.text()
-    if verify(subject_code) == True:
+    if verify(subject_code,"s") == True:
         label3.setText(f"Status: Subject is {subject_codes[subject_code]}")
 
 def read_input2(inputbox):
     global Year
     Year = inputbox.text()
-    if verify(Year) == True:
+    if verify(Year,"y") == True:
         label3.setText(f"Status: Year is {Year}")
 
 subject_code = "0000"
